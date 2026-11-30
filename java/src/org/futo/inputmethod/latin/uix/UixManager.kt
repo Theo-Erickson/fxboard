@@ -114,6 +114,7 @@ import org.futo.inputmethod.latin.LanguageSwitcherDialog
 import org.futo.inputmethod.latin.LatinIME
 import org.futo.inputmethod.latin.R
 import org.futo.inputmethod.latin.RichInputMethodManager
+import org.futo.inputmethod.keyboard.KeyFxHost
 import org.futo.inputmethod.latin.SuggestedWords
 import org.futo.inputmethod.latin.SuggestedWords.SuggestedWordInfo
 import org.futo.inputmethod.latin.SupportsNavbarExtension
@@ -1464,7 +1465,8 @@ class UixManager(private val latinIME: LatinIME) {
     }
 
     fun setSuggestions(suggestedWords: SuggestedWords?, rtlSubtype: Boolean, cfg: ExpandableSuggestionBarConfiguration) {
-        this.suggestedWords.value = suggestedWords
+        // Fork: in privacy mode the bar shows no predictions, since they reveal what is typed
+        this.suggestedWords.value = if (KeyFxHost.isPrivacyActive()) SuggestedWords.getEmptyInstance() else suggestedWords
         this.expandableSuggestionCfg.value = cfg
 
         if(currentNotice.value != null && suggestedWords?.isEmpty != true) {

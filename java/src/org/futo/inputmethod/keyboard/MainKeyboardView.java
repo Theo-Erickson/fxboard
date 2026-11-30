@@ -488,6 +488,8 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
     // Implements {@link DrawingProxy#onKeyPressed(Key,boolean)}.
     @Override
     public void onKeyPressed(@Nonnull final Key key, final boolean withPreview) {
+        // Fork: in privacy mode no key lights up or shows a preview, so nothing shows what is typed
+        if (mKeyFx.isPrivacyOn()) return;
         key.onPressed();
         invalidateKey(key);
 
@@ -564,6 +566,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
 
     public void showGestureFloatingPreviewText(@Nonnull final SuggestedWords suggestedWords,
             final boolean dismissDelayed) {
+        if (mKeyFx.isPrivacyOn()) return; // Fork: privacy mode hides the swiped word
         locatePreviewPlacerView();
         final GestureFloatingTextDrawingPreview gestureFloatingTextDrawingPreview =
                 mGestureFloatingTextDrawingPreview;
@@ -583,6 +586,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
     @Override
     public void showGestureTrail(@Nonnull final PointerTracker tracker,
             final boolean showsFloatingPreviewText) {
+        if (mKeyFx.isPrivacyOn()) return; // Fork: privacy mode hides the swipe trail
         locatePreviewPlacerView();
         if (showsFloatingPreviewText) {
             mGestureFloatingTextDrawingPreview.setPreviewPosition(tracker);

@@ -42,6 +42,10 @@ class KeyFxHost(private val view: MainKeyboardView) : FxHost {
             active?.fx?.setInputField(inputType, imeOptions)
         }
 
+        /** Whether privacy mode applies to the keyboard on screen, for code that has no view at hand. */
+        @JvmStatic
+        fun isPrivacyActive(): Boolean = active?.isPrivacyOn() ?: false
+
         // Touch points kept while waiting to learn whether a touch is a swipe
         private const val SWIPE_BUFFER_MAX = 400
         // How long the show animation may keep the keyboard hidden before it comes back anyway
@@ -101,6 +105,13 @@ class KeyFxHost(private val view: MainKeyboardView) : FxHost {
         fx.setInputField(inputType, imeOptions)
         updateLayout()
     }
+
+    /**
+     * Whether keyfx's privacy mode applies to the current field (a password or incognito field,
+     * or privacy mode turned on by hand). The keyboard then also hides FUTO's own key press
+     * highlight, key preview and swipe trail, so nothing on screen shows what is typed.
+     */
+    fun isPrivacyOn(): Boolean = fx.isPrivacyOn()
 
     /** Effects follow Android's "Remove animations" setting, readable from Android 8 on. */
     private fun animationsOn(): Boolean =
