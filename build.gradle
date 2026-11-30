@@ -388,6 +388,11 @@ android {
             java.srcDirs = ['tests/src']
             manifest.srcFile 'tests/AndroidManifest.xml'
         }
+
+        // FXboard: JVM unit tests for fork code that has no Android dependencies
+        test {
+            java.srcDirs = ['tests/unit']
+        }
     }
 
     lintOptions {

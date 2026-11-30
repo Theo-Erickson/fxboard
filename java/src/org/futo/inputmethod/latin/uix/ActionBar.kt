@@ -115,6 +115,7 @@ import org.futo.inputmethod.latin.DisplayTop4Setting
 import org.futo.inputmethod.latin.R
 import org.futo.inputmethod.latin.SuggestedWords
 import org.futo.inputmethod.latin.SuggestedWords.SuggestedWordInfo
+import org.futo.inputmethod.latin.SuggestedWords.SuggestedWordInfo.KIND_EASTER_EGG
 import org.futo.inputmethod.latin.SuggestedWords.SuggestedWordInfo.KIND_EMOJI_SUGGESTION
 import org.futo.inputmethod.latin.SuggestedWords.SuggestedWordInfo.KIND_TYPED
 import org.futo.inputmethod.latin.SuggestionBlacklist
@@ -404,7 +405,10 @@ data class SuggestionLayout(
     /** The primary tail batch element, if present it should be highlighted */
     val swipePrimaryElement: SuggestedWordInfo?,
 
-    val presentableSuggestions: List<SuggestedWordInfo>
+    val presentableSuggestions: List<SuggestedWordInfo>,
+
+    /** FXboard: an easter egg to show in the middle slot */
+    val eggMatch: SuggestedWordInfo? = null
 )
 
 fun SuggestedWords.getInfoOrNull(idx: Int): SuggestedWordInfo? = try {
@@ -428,7 +432,7 @@ fun makeSuggestionLayout(words: SuggestedWords, blacklist: SuggestionBlacklist?,
     }
 
     val autocorrectMatch = words.getInfoOrNull(SuggestedWords.INDEX_OF_AUTO_CORRECTION)?.let {
-        if(words.mWillAutoCorrect) { it } else { null }
+        if(words.mWillAutoCorrect && it.kind != KIND_EASTER_EGG) { it } else { null } // FXboard: never the egg
     }
 
     // We actually have to avoid sorting these because they are provided sorted in an important order
@@ -437,8 +441,12 @@ fun makeSuggestionLayout(words: SuggestedWords, blacklist: SuggestionBlacklist?,
         it.kind == KIND_EMOJI_SUGGESTION
     }
 
+    // FXboard: an easter egg gets the middle slot, see SuggestionItems
+    val eggMatch = words.mSuggestedWordInfoList.firstOrNull { it.kind == KIND_EASTER_EGG }
+
     val sortedMatches = words.mSuggestedWordInfoList.filter {
         it != typedWord && it.kind != KIND_TYPED && it != autocorrectMatch && !emojiMatches.contains(it)
+            && it.kind != KIND_EASTER_EGG // FXboard
             // Do not include the verbatim word when autocorrecting to avoid such duplicate word situation:
             // [ hid | **his** | "hid" ]
             && (isGestureBatch || autocorrectMatch == null || typedWord == null || it.mWord != typedWord.mWord)
@@ -472,7 +480,8 @@ fun makeSuggestionLayout(words: SuggestedWords, blacklist: SuggestionBlacklist?,
         areSuggestionsClueless = areSuggestionsClueless,
         isGestureBatch = isGestureBatch,
         presentableSuggestions = presentableSuggestions,
-        swipePrimaryElement = swipePrimaryElement
+        swipePrimaryElement = swipePrimaryElement,
+        eggMatch = eggMatch
     )
 }
 
@@ -491,7 +500,7 @@ fun RowScope.SuggestionItems(words: SuggestedWords, onClick: (i: Int) -> Unit, o
                 words,
                 idx,
                 isPrimary = idx == SuggestedWords.INDEX_OF_AUTO_CORRECTION,
-                forcePrimary = suggestion == layout.swipePrimaryElement,
+                forcePrimary = suggestion == layout.swipePrimaryElement || suggestion == layout.eggMatch, // FXboard: egg drawn as primary
                 onClick = { onClick(idx) },
                 onLongClick = { onLongClick(idx) },
                 isEmoji = suggestion in layout.emojiMatches
@@ -502,6 +511,19 @@ fun RowScope.SuggestionItems(words: SuggestedWords, onClick: (i: Int) -> Unit, o
     }
 
     when {
+        // FXboard: an easter egg takes the middle slot; the usual words keep their order around it
+        layout.eggMatch != null && !layout.isGestureBatch -> {
+            val others = listOfNotNull(
+                layout.autocorrectMatch,
+                layout.verbatimWord?.takeIf { it.mWord != layout.autocorrectMatch?.mWord }
+            ) + layout.sortedMatches
+            suggestionItem(others.getOrNull(0))
+            SuggestionSeparator()
+            suggestionItem(layout.eggMatch)
+            SuggestionSeparator()
+            suggestionItem(others.getOrNull(1))
+        }
+
         layout.isGestureBatch ||
                 (layout.emojiMatches.isEmpty() && layout.presentableSuggestions.size <= 1) ->
             suggestionItem(layout.presentableSuggestions.firstOrNull())
@@ -914,9 +936,11 @@ fun ActionBar(
                                     )
                                 },
                                 onLongClick = {
-                                    suggestionStripListener.requestForgetWord(
-                                        words.getInfo(it)
-                                    )
+                                    // FXboard: an easter egg is not a word to forget
+                                    val info = words.getInfo(it)
+                                    if(info.kind != KIND_EASTER_EGG) {
+                                        suggestionStripListener.requestForgetWord(info)
+                                    }
                                 })
                         } else {
                             Spacer(modifier = Modifier.weight(1.0f))
@@ -1027,7 +1051,11 @@ fun CollapsibleSuggestionsBar(
                                 words.getInfo(it)
                             )
                         },
-                        onLongClick = { suggestionStripListener.requestForgetWord(words.getInfo(it)) })
+                        onLongClick = {
+                            // FXboard: an easter egg is not a word to forget
+                            val info = words.getInfo(it)
+                            if(info.kind != KIND_EASTER_EGG) suggestionStripListener.requestForgetWord(info)
+                        })
                 } else {
                     Spacer(modifier = Modifier.weight(1.0f))
                 }
@@ -1096,9 +1124,12 @@ private fun CandidateItem(modifier: Modifier, it: SuggestedWordInfo, listener: S
                     )
                 },
                 onLongClick = {
-                    listener.requestForgetWord(
-                        it
-                    )
+                    // FXboard: an easter egg is not a word to forget
+                    if(it.kind != KIND_EASTER_EGG) {
+                        listener.requestForgetWord(
+                            it
+                        )
+                    }
                 }
             )
     ) {

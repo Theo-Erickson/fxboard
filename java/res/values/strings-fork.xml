@@ -14,6 +14,11 @@
     <string name="fork_hide_nav_bar_title" translatable="false">Hide keyboard navigation bar</string>
     <string name="fork_hide_nav_bar_subtitle" translatable="false">Removes the down arrow and keyboard switcher below the keys. Requires Android 15 or newer.</string>
 
+    <string name="fork_eggs_section" translatable="false">Easter eggs</string>
+    <string name="fork_eggs_title" translatable="false">Easter eggs</string>
+    <string name="fork_eggs_subtitle" translatable="false">Some phrases get a reply in the suggestion bar. Never shown in password or private fields.</string>
+    <string name="egg_creative_toast" translatable="false">Set own game mode to Creative Mode</string>
+
     <string name="fork_modified_notice" translatable="false">FXboard is an unofficial, modified version of FUTO Keyboard. It is not made, endorsed or supported by FUTO. Please report issues with FXboard to github.com/Theo-Erickson/fxboard, not to FUTO.</string>
 
     <!-- Where update links go. Upstream's addresses here; the fxboard flavor overrides them. -->

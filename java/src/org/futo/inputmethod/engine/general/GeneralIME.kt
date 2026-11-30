@@ -39,6 +39,7 @@ import org.futo.inputmethod.latin.SuggestionBlacklist
 import org.futo.inputmethod.latin.WordComposer
 import org.futo.inputmethod.latin.common.Constants
 import org.futo.inputmethod.latin.common.InputPointers
+import org.futo.inputmethod.latin.eggs.EggSuggestions
 import org.futo.inputmethod.latin.inputlogic.InputLogic
 import org.futo.inputmethod.latin.settings.Settings
 import org.futo.inputmethod.latin.suggestions.SuggestionStripViewAccessor
@@ -87,6 +88,10 @@ val UseExpandableSuggestionsForGeneralIME = SettingsKey(
 class GeneralIME(val helper: IMEHelper) : IMEInterface, WordLearner, SuggestionStripViewAccessor, OnGetSuggestedWordsCallbackWithInputStyle {
     private val TAG = "GeneralIME"
     private val context = helper.context
+
+    // FXboard: easter eggs in the suggestion bar. Privacy comes from the live EditorInfo because
+    // settings.current still holds the last field's InputAttributes during onStartInput.
+    private val eggs = EggSuggestions(context, helper.lifecycleScope) { helper.getCurrentEditorInfo() }
 
     private val availabilityListener =
         object : DictionaryFacilitator.DictionaryInitializationListener {
@@ -250,7 +255,8 @@ class GeneralIME(val helper: IMEHelper) : IMEInterface, WordLearner, SuggestionS
         }
 
         resetDictionaryFacilitator()
-        setNeutralSuggestionStrip()
+        // FXboard: plain strip here; settings and the text cache still belong to the last field
+        setPlainNeutralSuggestionStrip()
         dictionaryFacilitator.onStartInput()
         languageModelFacilitator.onStartInput()
         inputLogic.startInput(
@@ -336,12 +342,30 @@ class GeneralIME(val helper: IMEHelper) : IMEInterface, WordLearner, SuggestionS
             }
 
             Event.EVENT_TYPE_SUGGESTION_PICKED -> {
-                inputLogic.onPickSuggestionManually(
-                    settings.current,
-                    event.mSuggestedWordInfo!!,
-                    helper.keyboardShiftMode,
-                    helper.currentKeyboardScriptId
-                )
+                val picked = event.mSuggestedWordInfo!!
+                if (picked.kind == SuggestedWordInfo.KIND_EASTER_EGG) {
+                    // FXboard: easter egg tap, handled outside InputLogic so nothing is learned
+                    eggs.pick(picked, inputLogic, settings.current)
+                    InputTransaction(
+                        settings.current,
+                        event,
+                        System.currentTimeMillis(),
+                        0,
+                        0
+                    ).apply {
+                        setDidAffectContents()
+                        setRequiresUpdateSuggestions()
+                        // Deleting or typing text can change auto caps
+                        requireShiftUpdate(InputTransaction.SHIFT_UPDATE_NOW)
+                    }
+                } else {
+                    inputLogic.onPickSuggestionManually(
+                        settings.current,
+                        picked,
+                        helper.keyboardShiftMode,
+                        helper.currentKeyboardScriptId
+                    )
+                }
             }
 
             Event.EVENT_TYPE_DOWN_UP_KEYEVENT -> {
@@ -447,6 +471,8 @@ class GeneralIME(val helper: IMEHelper) : IMEInterface, WordLearner, SuggestionS
                         helper.keyboardSwitcher,
                         swipeDistinct
                     )
+                    // FXboard: the swiped word is in the text now, so an easter egg can match it
+                    showEggAfterBatch(words)
 
                     if(settings.current.mVibrateOn) {
                         helper.keyboardSwitcher.mainKeyboardView?.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY_RELEASE)
@@ -776,16 +802,48 @@ class GeneralIME(val helper: IMEHelper) : IMEInterface, WordLearner, SuggestionS
         )
     }
 
-    override fun setNeutralSuggestionStrip() {
+    // FXboard: the upstream neutral strip, with no easter egg
+    private fun setPlainNeutralSuggestionStrip() {
         inputLogic.setSuggestedWords(SuggestedWords.getEmptyInstance())
         helper.setNeutralSuggestionStrip(expandableCfg)
+    }
+
+    // FXboard: after a swipe commits its word, show the bar again if that word set off an egg.
+    // Only the bar's copy changes; InputLogic keeps [words] as they are.
+    private fun showEggAfterBatch(words: SuggestedWords) {
+        if(!settings.current.isSuggestionsEnabledPerUserSettings) return
+        // No word came from the swipe, so nothing was committed; keep the bar as it is
+        if(words.isEmpty() || words.getWord(0).isNullOrEmpty()) return
+        val shown = eggs.decorate(
+            words,
+            inputLogic.mConnection,
+            afterBatchCommit = true
+        ) ?: return
+        helper.showSuggestionStrip(shown, expandableCfg)
+    }
+
+    override fun setNeutralSuggestionStrip() {
+        inputLogic.setSuggestedWords(SuggestedWords.getEmptyInstance())
+        // FXboard: an easter egg can still show when there are no other suggestions
+        val egg = if(settings.current.isSuggestionsEnabledPerUserSettings) {
+            eggs.decorate(SuggestedWords.getEmptyInstance(), inputLogic.mConnection)
+        } else null
+        if(egg != null) {
+            helper.showSuggestionStrip(egg, expandableCfg)
+        } else {
+            helper.setNeutralSuggestionStrip(expandableCfg)
+        }
     }
 
     override fun showSuggestionStrip(words: SuggestedWords?) {
         inputLogic.setSuggestedWords(words)
 
         if(settings.current.isSuggestionsEnabledPerUserSettings) {
-            helper.showSuggestionStrip(words, expandableCfg)
+            // FXboard: the bar gets a copy with any easter egg added; InputLogic keeps the original
+            val shown = words?.let {
+                eggs.decorate(it, inputLogic.mConnection)
+            } ?: words
+            helper.showSuggestionStrip(shown, expandableCfg)
         } else {
             helper.setNeutralSuggestionStrip(expandableCfg)
         }

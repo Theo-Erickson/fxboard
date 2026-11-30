@@ -823,6 +823,17 @@ public final class InputLogic {
         mIme.setNeutralSuggestionStrip();
     }
 
+    // FXboard: an easter egg tap commits its reply outside this class (see
+    // latin/eggs/EggSuggestions.kt), without a trailing space. A reply then gets the same space
+    // handling as a manually picked suggestion: a real space with ANTIPHANTOM when auto spaces
+    // are on, PHANTOM in legacy mode, and nothing in no-auto-spaces mode. An action egg types
+    // nothing, so a phantom space left from before is just cleared.
+    public void setSpaceStateAfterEggCommit(final SettingsValues settingsValues,
+            final boolean committedReply) {
+        mSpaceState = SpaceState.NONE;
+        if (committedReply) insertOrSetPhantomSpace(settingsValues);
+    }
+
     // TODO: on the long term, this method should become private, but it will be difficult.
     // Especially, how do we deal with InputMethodService.onDisplayCompletions?
     public void setSuggestedWords(final SuggestedWords suggestedWords) {

@@ -6,11 +6,13 @@ package org.futo.inputmethod.latin.uix.settings.pages
 import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
 import org.futo.inputmethod.latin.R
+import org.futo.inputmethod.latin.eggs.EggsEnabledSetting
 import org.futo.inputmethod.latin.settings.Settings
 import org.futo.inputmethod.latin.uix.settings.ScreenTitle
 import org.futo.inputmethod.latin.uix.settings.Tip
 import org.futo.inputmethod.latin.uix.settings.UserSettingsMenu
 import org.futo.inputmethod.latin.uix.settings.userSettingDecorationOnly
+import org.futo.inputmethod.latin.uix.settings.userSettingToggleDataStore
 import org.futo.inputmethod.latin.uix.settings.userSettingToggleSharedPrefs
 
 val ForkExtrasMenu = UserSettingsMenu(
@@ -44,6 +46,15 @@ val ForkExtrasMenu = UserSettingsMenu(
             subtitle = R.string.fork_hide_nav_bar_subtitle,
             key = Settings.PREF_HIDE_IME_NAV_BAR,
             default = { remember { Settings.getInstance().current.mHideImeNavBar } },
+        ),
+
+        userSettingDecorationOnly {
+            ScreenTitle(stringResource(R.string.fork_eggs_section))
+        },
+        userSettingToggleDataStore(
+            title = R.string.fork_eggs_title,
+            subtitle = R.string.fork_eggs_subtitle,
+            setting = EggsEnabledSetting,
         ),
     )
 )
