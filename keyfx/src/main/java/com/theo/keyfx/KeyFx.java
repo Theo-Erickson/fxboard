@@ -14,6 +14,9 @@ import android.text.InputType;
 import android.util.Log;
 import android.view.inputmethod.EditorInfo;
 
+import com.theo.keyfx.eggs.EggEngine;
+import com.theo.keyfx.eggs.EggEnv;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -121,12 +124,20 @@ public final class KeyFx extends Drawable {
             Field.range("angle", "Turn needed", 30, 120, 1, "°", 55).when("mode", "corners"),
             Field.range("dwell", "Pause needed", 20, 300, 5, "ms", 90).when("mode", "dwell"));
 
+    /** Easter eggs: phrases that get a reply in the suggestion bar or play an effect. */
+    public static final Section EGGS = new Section("eggs", "Easter eggs", 950, "Easter eggs",
+            "Some phrases get a reply in the suggestion bar or play an effect. Never in password or private fields.",
+            false, true,
+            Field.toggle("on", "Easter eggs", true),
+            Field.toggle("tell", "Show an egg on the enter key", true).requires(CAP_KEY_TRANSFORM));
+
     /** Every section, core and modules, in display order. */
     public static List<Section> schema() {
         final ArrayList<Section> out = new ArrayList<>();
         out.add(GLOBAL);
         out.add(PRIVACY);
         out.add(PICK);
+        out.add(EGGS);
         Collections.addAll(out, Modules.sections());
         Collections.sort(out, new Comparator<Section>() {
             @Override
@@ -151,9 +162,15 @@ public final class KeyFx extends Drawable {
     // On while animations are allowed and the field isn't private; see setEnabled(), setInputField()
     private boolean enabled = true;
     private boolean animationsOn = true;
-    private boolean privateField, incognitoField;
-    private boolean offInIncognito = true, privacyAlways;
+    // volatile: the egg engine reads them through isPrivacyOn() from any thread
+    private volatile boolean privateField, incognitoField;
+    private volatile boolean offInIncognito = true, privacyAlways;
     private FxHost host;
+
+    // Easter eggs: the engine, its module, and its settings (read on refresh, from any thread)
+    private final EggEngine eggs;
+    private EggFx eggFx;
+    private volatile boolean eggsOn = true, tellOn = true;
     private boolean keysWereMoving;
     private WordLook word;
 
@@ -173,7 +190,16 @@ public final class KeyFx extends Drawable {
         this.density = density;
         this.caps = caps;
         this.settings = new FxSettings(prefs, schema(), caps);
+        this.eggs = new EggEngine(new EggEnv() {
+            @Override public boolean eggsOn() { return eggsOn; }
+            @Override public boolean tellOn() { return tellOn; }
+            @Override public boolean privateField() { return isPrivacyOn(); }
+            @Override public long now() { return KeyFx.this.now(); }
+            @Override public void playFx(String id) { if (eggFx != null) eggFx.play(id); }
+            @Override public void tellStarted() { if (eggFx != null) eggFx.tellStarted(); }
+        }, new PrefsEggStore(prefs));
         this.modules = Modules.create(this);
+        for (FxModule m : modules) if (m instanceof EggFx) eggFx = (EggFx) m;
         fill.setStyle(Paint.Style.FILL);
         stroke.setStyle(Paint.Style.STROKE);
         stroke.setStrokeCap(Paint.Cap.ROUND);
@@ -201,6 +227,9 @@ public final class KeyFx extends Drawable {
         dark = !"light".equals(settings.s("global", "kbTheme"));
         offInIncognito = settings.b("privacy", "incognito");
         privacyAlways = settings.b("privacy", "always");
+        eggsOn = settings.b("eggs", "on");
+        // The tell is drawn as a key label, so it needs key transforms
+        tellOn = settings.b("eggs", "tell") && (caps & CAP_KEY_TRANSFORM) != 0;
         applyEnabled();
     }
 
@@ -226,6 +255,7 @@ public final class KeyFx extends Drawable {
     public void setInputField(int inputType, int imeOptions) {
         privateField = isPrivateInput(inputType);
         incognitoField = isIncognitoInput(imeOptions);
+        eggs.reset(); // a new field: text typed elsewhere must not fire an egg here
         applyEnabled();
     }
 
@@ -236,12 +266,23 @@ public final class KeyFx extends Drawable {
     public void setPrivateField(boolean isPrivate) {
         privateField = isPrivate;
         incognitoField = false;
+        eggs.reset();
         applyEnabled();
     }
 
     /** False while animations are off or privacy mode applies: send no events and read no text. */
     public boolean isEnabled() {
         return enabled;
+    }
+
+    /** Easter eggs. Starts with an empty catalog; hosts opt in with eggs().setCatalog(EggCatalog.defaults()). */
+    public EggEngine eggs() {
+        return eggs;
+    }
+
+    /** Asks hosts that draw real keys to redraw them. Main thread. */
+    void redrawKeys() {
+        if ((caps & CAP_KEY_TRANSFORM) != 0 && host != null) host.redrawKeys();
     }
 
     /** Whether privacy mode is what keeps effects off in the current field. */
@@ -252,6 +293,8 @@ public final class KeyFx extends Drawable {
     private void applyEnabled() {
         final boolean was = enabled;
         enabled = animationsOn && !isPrivacyOn();
+        // Events stop while effects are off, so the egg buffer would go stale
+        if (was != enabled && eggs != null) eggs.reset();
         if (!enabled) reset();
         else if (!was && (caps & CAP_KEY_TRANSFORM) != 0 && host != null) host.redrawKeys();
     }
@@ -301,8 +344,20 @@ public final class KeyFx extends Drawable {
      */
     public boolean look(FxKey k, KeyLook out) {
         out.reset();
-        if (!enabled || k == null) return false;
+        if (k == null) return false;
         final long t = now();
+        // With effects off, only the egg tell may change a key: it follows the eggs setting.
+        // The engine applies privacy itself.
+        if (!enabled) {
+            if (eggFx != null) {
+                try {
+                    eggFx.look(k, out, t);
+                } catch (Throwable e) {
+                    fail(eggFx, e);
+                }
+            }
+            return !out.isPlain();
+        }
         for (FxModule m : modules) {
             try {
                 m.look(k, out, t);

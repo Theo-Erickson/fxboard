@@ -14,7 +14,8 @@ final class Modules {
                 SwipeTrailFx.sections(),
                 SwipeWordFx.sections(),
                 HoldFx.sections(),
-                ShowFx.sections());
+                ShowFx.sections(),
+                EggFx.sections());
     }
 
     static FxModule[] create(KeyFx fx) {
@@ -26,6 +27,7 @@ final class Modules {
                 new SwipeWordFx(fx),
                 new HoldFx(fx),
                 new ShowFx(fx),
+                new EggFx(fx),
         };
     }
 
