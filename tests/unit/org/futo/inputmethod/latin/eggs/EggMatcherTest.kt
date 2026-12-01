@@ -61,4 +61,45 @@ class EggMatcherTest {
     }
 
     @Test fun idsAreUnique() = assertEquals(EGGS.size, EGGS.map { it.id }.toSet().size)
+
+    @Test fun newReplyEggsMatch() {
+        assertEquals("dracula", id("What is a man"))
+        assertEquals("worldends", id("so This is the way the world ends"))
+        assertEquals("cowboy", id("Later space cowboy"))
+        assertEquals("shepherd", id("30,000 men in the blink of an eye"))
+        assertEquals("gravemind", id("a monument to all your sins"))
+    }
+
+    @Test fun gravemindFullLineReplacesItself() {
+        // The longer trigger wins, so the whole typed line is replaced, not just its tail
+        val tail = EggMatcher.match("a monument to all your sins")!!
+        assertEquals("monument to all your sins".length, tail.rawLength)
+        val full = EggMatcher.match("I am a monument to all your sins")!!
+        assertEquals("I am a monument to all your sins".length, full.rawLength)
+        assertEquals(true, full.trigger.replace)
+    }
+
+    @Test fun cowboyReplacesTheTrigger() =
+        assertEquals(true, EggMatcher.match("later space cowboy")!!.trigger.replace)
+
+    @Test fun eggsAreInMenuOrder() {
+        val order = EGGS.map { it.category.ordinal }
+        assertEquals(order.sorted(), order)
+        assertEquals(
+            listOf("bases", "creeper", "creative", "time", "fus", "knee", "awake", "ff", "gg",
+                "teemo", "salt", "wakeme", "spartans", "dracula", "worldends", "shepherd",
+                "gravemind", "settings", "sandwich", "nicetry", "measure", "duel", "cowboy"),
+            EGGS.map { it.id }
+        )
+    }
+
+    @Test fun saltSeriesWouldGiveItAway() = assertEquals(null, EGGS.first { it.id == "salt" }.series)
+
+    @Test fun updatedHints() {
+        assertEquals("Salty gaming", EGGS.first { it.id == "salt" }.hint)
+        assertEquals(
+            "A slash command for the keyboard itself, if you wanted to change things",
+            EGGS.first { it.id == "settings" }.hint
+        )
+    }
 }

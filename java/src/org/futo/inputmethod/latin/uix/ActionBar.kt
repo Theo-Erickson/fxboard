@@ -198,6 +198,9 @@ interface ImportantNotice {
 }
 
 
+// FXboard: egg replies longer than this wrap onto two lines in the suggestion bar
+private const val EGG_ONE_LINE_CHARS = 14
+
 val suggestionStylePrimary = TextStyle(
     fontFamily = FontFamily.SansSerif,
     fontWeight = FontWeight.Medium,
@@ -294,7 +297,7 @@ fun TextStyle.withCustomFont(orDefault: FontFamily? = null): TextStyle {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun RowScope.SuggestionItem(words: SuggestedWords, idx: Int, isPrimary: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, forcePrimary: Boolean, isEmoji: Boolean) {
+fun RowScope.SuggestionItem(words: SuggestedWords, idx: Int, isPrimary: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, forcePrimary: Boolean, isEmoji: Boolean, isEgg: Boolean = false) { // FXboard: isEgg
     val wordInfo = words.getInfoOrNull(idx)
     val isVerbatim = wordInfo?.kind == KIND_TYPED
     val word = wordInfo?.mWord
@@ -347,7 +350,8 @@ fun RowScope.SuggestionItem(words: SuggestedWords, idx: Int, isPrimary: Boolean,
 
     Box(
         modifier = textButtonModifier
-            .weight(1.0f)
+            // FXboard: a long egg reply gets a wider slot so it fits on two lines
+            .weight(if (isEgg && word != null && word.length > EGG_ONE_LINE_CHARS) 1.6f else 1.0f)
             .fillMaxHeight()
             .combinedClickable(
                 enabled = word != null,
@@ -362,7 +366,29 @@ fun RowScope.SuggestionItem(words: SuggestedWords, idx: Int, isPrimary: Boolean,
                     .align(Center)
                     .padding(2.dp)
                     .testTag("SuggestionItemText")
-                if(isVerbatim) {
+                if(isEgg) {
+                    // FXboard: easter eggs read as bold italics in the theme's accent, apart from
+                    // the verbatim word (italic, in quotes) and the autocorrect word (bold)
+                    val eggStyle = textStyle.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontStyle = FontStyle.Italic,
+                        color = LocalKeyboardScheme.current.primary
+                    )
+                    if(word.length <= EGG_ONE_LINE_CHARS) {
+                        AutoFitText(word, style = eggStyle, modifier = modifier)
+                    } else {
+                        // Long replies wrap onto two smaller lines; AutoFitText would squeeze
+                        // them sideways until they are hard to read
+                        Text(
+                            word,
+                            style = eggStyle.copy(fontSize = 13.sp, lineHeight = 15.sp),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center,
+                            modifier = modifier
+                        )
+                    }
+                } else if(isVerbatim) {
                     AutoFitText('"' + word + '"', style = textStyle.copy(fontStyle = FontStyle.Italic), modifier = modifier)
                 } else {
                     AutoFitText(word, style = textStyle, modifier = modifier)
@@ -500,7 +526,8 @@ fun RowScope.SuggestionItems(words: SuggestedWords, onClick: (i: Int) -> Unit, o
                 words,
                 idx,
                 isPrimary = idx == SuggestedWords.INDEX_OF_AUTO_CORRECTION,
-                forcePrimary = suggestion == layout.swipePrimaryElement || suggestion == layout.eggMatch, // FXboard: egg drawn as primary
+                forcePrimary = suggestion == layout.swipePrimaryElement,
+                isEgg = suggestion == layout.eggMatch, // FXboard: the egg's own style
                 onClick = { onClick(idx) },
                 onLongClick = { onLongClick(idx) },
                 isEmoji = suggestion in layout.emojiMatches

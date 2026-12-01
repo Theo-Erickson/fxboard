@@ -11,6 +11,7 @@ import android.widget.Toast
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import org.futo.inputmethod.keyboard.KeyFxHost
 import org.futo.inputmethod.latin.InputAttributes
 import org.futo.inputmethod.latin.LastComposedWord
 import org.futo.inputmethod.latin.R
@@ -42,6 +43,8 @@ class EggSuggestions(
      */
     private fun fieldAllowed(conn: RichInputConnection): Boolean {
         if (!context.getSetting(EggsEnabledSetting)) return false
+        // Privacy mode blanks the bar, so an egg (or the tell) would give away what was typed
+        if (KeyFxHost.isPrivacyActive()) return false
         // No editor info means the field is unknown, so treat it as private
         val editorInfo = currentEditorInfo() ?: return false
         // The same rules upstream uses for password, no-learning (incognito) and no-suggestion
@@ -70,6 +73,18 @@ class EggSuggestions(
         words: SuggestedWords,
         conn: RichInputConnection,
         afterBatchCommit: Boolean = false
+    ): SuggestedWords? {
+        val decorated = decorateEgg(words, conn, afterBatchCommit)
+        // The enter key tell starts when an egg first appears
+        EggTell.offered(decorated?.mSuggestedWordInfoList?.lastOrNull()?.mWord)
+        return decorated
+    }
+
+    // The egg check itself; decorate also reports the result to the enter key tell
+    private fun decorateEgg(
+        words: SuggestedWords,
+        conn: RichInputConnection,
+        afterBatchCommit: Boolean
     ): SuggestedWords? {
         // Subclasses (punctuation strips) carry behavior a plain copy would lose
         if (words.javaClass != SuggestedWords::class.java) return null
