@@ -40,7 +40,6 @@ import org.futo.inputmethod.latin.WordComposer
 import org.futo.inputmethod.latin.common.Constants
 import org.futo.inputmethod.latin.common.InputPointers
 import org.futo.inputmethod.latin.eggs.EggSuggestions
-import org.futo.inputmethod.latin.eggs.EggTell
 import org.futo.inputmethod.latin.inputlogic.InputLogic
 import org.futo.inputmethod.latin.settings.Settings
 import org.futo.inputmethod.latin.suggestions.SuggestionStripViewAccessor
@@ -806,7 +805,7 @@ class GeneralIME(val helper: IMEHelper) : IMEInterface, WordLearner, SuggestionS
     // FXboard: the upstream neutral strip, with no easter egg
     private fun setPlainNeutralSuggestionStrip() {
         inputLogic.setSuggestedWords(SuggestedWords.getEmptyInstance())
-        EggTell.offered(null) // FXboard: a new field starts with no egg in the bar
+        eggs.noOffer() // FXboard: a new field starts with no egg in the bar
         helper.setNeutralSuggestionStrip(expandableCfg)
     }
 

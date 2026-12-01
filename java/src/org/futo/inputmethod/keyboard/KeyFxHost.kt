@@ -19,6 +19,8 @@ import com.theo.keyfx.FxKey
 import com.theo.keyfx.FxLayout
 import com.theo.keyfx.KeyFx
 import com.theo.keyfx.KeyLook
+import com.theo.keyfx.eggs.EggCatalog
+import com.theo.keyfx.eggs.EggEngine
 import org.futo.inputmethod.latin.common.Constants
 import org.futo.inputmethod.latin.uix.settings.pages.KeyFxPrefs
 import java.util.IdentityHashMap
@@ -56,6 +58,9 @@ class KeyFxHost(private val view: MainKeyboardView) : FxHost {
     private val density = view.resources.displayMetrics.density
     private val fx = KeyFx(density, prefs, KeyFxPrefs.CAPS)
 
+    /** Easter eggs, for the suggestion bar's adapter (EggSuggestions). */
+    val eggs: EggEngine get() = fx.eggs()
+
     // Fields, not locals: SharedPreferences only holds its listeners weakly
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> fx.reload() }
     private val rootLayoutListener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateLayout() }
@@ -87,6 +92,8 @@ class KeyFxHost(private val view: MainKeyboardView) : FxHost {
 
     init {
         fx.setHost(this)
+        // FXboard ships keyfx's default easter eggs
+        fx.eggs().setCatalog(EggCatalog.defaults())
         prefs.registerOnSharedPreferenceChangeListener(prefsListener)
     }
 

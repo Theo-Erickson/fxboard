@@ -34,13 +34,13 @@ import android.util.AttributeSet;
 import android.view.View;
 
 import com.theo.keyfx.KeyLook;
+import com.theo.keyfx.eggs.EggEngine;
 
 import org.futo.inputmethod.keyboard.internal.KeyDrawParams;
 import org.futo.inputmethod.keyboard.internal.KeyVisualAttributes;
 import org.futo.inputmethod.latin.uix.DynamicThemeProvider;
 import org.futo.inputmethod.latin.R;
 import org.futo.inputmethod.latin.common.Constants;
-import org.futo.inputmethod.latin.eggs.EggTell;
 import org.futo.inputmethod.latin.uix.theme.KeyDrawingConfiguration;
 import org.futo.inputmethod.latin.uix.theme.KeyOutline;
 import org.futo.inputmethod.latin.utils.TypefaceUtils;
@@ -482,17 +482,11 @@ public class KeyboardView extends View {
 
         // Draw key label.
         // Fork: keyfx's label override (mFxLabel) replaces the key's label, and its icon if any
-        // FXboard: the easter egg tell puts an egg on the enter key for a few seconds (EggTell).
-        // keyfx's own label wins when both apply.
-        final String tell = mFxLabel == null
-                && (key.getCode() == Constants.CODE_ENTER || key.getCode() == Constants.CODE_SHIFT_ENTER)
-                ? EggTell.label() : null;
-        final String override = mFxLabel != null ? mFxLabel : tell;
-        final Drawable icon = override != null ? null : kdc.getIcon();
+        final Drawable icon = mFxLabel != null ? null : kdc.getIcon();
         final Drawable hintIcon = kdc.getHintIcon();
         float labelX = centerX;
         float labelBaseline = centerY;
-        final String label = override != null ? override : kdc.getLabel();
+        final String label = mFxLabel != null ? mFxLabel : kdc.getLabel();
         final Rect bgPadding = kdc.getBackgroundPadding();
         final KeyOutline outline = kdc.getOutline();
 
@@ -506,8 +500,10 @@ public class KeyboardView extends View {
         if (label != null && icon == null) {
             paint.setTypeface(kdc.getTextTypeface());
             paint.setTextSize(kdc.getTextSize());
-            // FXboard: the egg tell draws at letter size; the enter key's own label size is small
-            if (tell != null) paint.setTextSize(params.mLetterSize);
+            // FXboard: keyfx's easter egg tell draws at letter size; the enter key's own label size is small
+            if (EggEngine.TELL_GLYPH.equals(mFxLabel) && key.getCode() == Constants.CODE_ENTER) {
+                paint.setTextSize(params.mLetterSize);
+            }
             final float labelCharHeight = TypefaceUtils.getReferenceCharHeight(paint);
             final float labelCharWidth = TypefaceUtils.getReferenceCharWidth(paint);
 
