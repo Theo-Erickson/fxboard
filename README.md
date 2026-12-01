@@ -36,6 +36,7 @@ keyfx is the engine behind [FX for FUTO Keyboard](https://github.com/Theo-Ericks
 - [How it works](#how-it-works)
 - [The host API](#the-host-api)
 - [Writing a host](#writing-a-host)
+- [Easter eggs](#easter-eggs)
 - [Adding keyfx to a project](#adding-keyfx-to-a-project)
 - [FAQ](#faq)
 - [Support](#support)
@@ -61,7 +62,7 @@ keyfx is a library, so it has no APK of its own. To try the effects on a phone, 
 | Install a standalone keyboard with effects built in (no root; a few effects are still to come) | [FXboard releases](https://github.com/Theo-Erickson/fxboard/releases) |
 | Try the effects in a browser and design my own settings | [Open the lab](https://theo-erickson.github.io/keyfx/) (runs in any browser, phone included) |
 | Use keyfx in my own keyboard | [Adding keyfx to a project](#adding-keyfx-to-a-project) |
-| Get the source | [Download ZIP](https://github.com/Theo-Erickson/keyfx/archive/refs/heads/main.zip) or `git clone https://github.com/Theo-Erickson/keyfx.git` |
+| Get the source | [keyfx releases](https://github.com/Theo-Erickson/keyfx/releases) (a source zip per version) or `git clone https://github.com/Theo-Erickson/keyfx.git` |
 
 ## The effects
 
@@ -155,7 +156,7 @@ fx.setLayout(FxLayout layout);          // keys + keyboard rect + suggestion rec
 fx.reload();                            // re-read settings (live reload)
 fx.setSystemAccent(int color);          // Material You accent for accent = "system"
 fx.setEnabled(boolean animationsOn);    // off when Android's "Remove animations" is on
-fx.setPrivateField(KeyFx.isPrivateInput(editorInfo.inputType));  // password fields: no effects at all
+fx.setInputField(editorInfo.inputType, editorInfo.imeOptions);  // privacy mode: no effects in password or incognito fields
 fx.isEnabled();                         // false when either is off: send no events, read no text
 
 // Events
@@ -186,7 +187,7 @@ KeyFx.capTitle(int cap); KeyFx.capReason(int cap);  // wording for settings scre
 1. **Attach.** Create a `KeyFx` and add it to an overlay that covers the keyboard window.
 2. **Layout.** Build an `FxLayout` of `FxKey`s in the Drawable's coordinates, with the keyboard and suggestion bar rectangles, and call `setLayout()` whenever the keyboard changes (new layout, rotation, symbols page).
 3. **Events.** Call the event methods from the points where your keyboard handles touches, typed keys, backspace and swipes.
-4. **Private fields.** When input starts, call `setPrivateField(KeyFx.isPrivateInput(editorInfo.inputType))`. In password fields, shown or hidden, keyfx then draws nothing, so no effect gives away what is typed. Check `isEnabled()` before reading the app's text for backspace effects, so nothing is read there either. A choice value can need a capability too (`Field.valueRequires`); hosts without it don't offer that value, and a saved one reads as the default.
+4. **Privacy mode.** When input starts, call `setInputField(editorInfo.inputType, editorInfo.imeOptions)`. In password fields, shown or hidden, keyfx then draws nothing, so no effect gives away what is typed. It does the same in incognito fields (private browser tabs, and apps that set `IME_FLAG_NO_PERSONALIZED_LEARNING`) unless the user turns off the Privacy section's "Off in private tabs and incognito fields". The Privacy section's "Always on" switch keeps effects off in every field; hosts can offer a quick toggle for it by flipping the boolean preference `KeyFx.PRIVACY_ALWAYS_KEY`. Check `isEnabled()` before reading the app's text for backspace effects, so nothing is read there either. A choice value can need a capability too (`Field.valueRequires`); hosts without it don't offer that value, and a saved one reads as the default.
 5. **Capabilities.** Declare what your host can do beyond drawing on top, with the `KeyFx.CAP_*` flags. Settings and sections that need a missing flag are hidden from that host's settings screen.
 
    | Flag | Lets keyfx |
@@ -200,6 +201,100 @@ KeyFx.capTitle(int cap); KeyFx.capReason(int cap);  // wording for settings scre
    Hosts with any of the first three also call `setHost()`, so keyfx can ask them to redraw.
 
 6. **Settings.** keyfx reads one `SharedPreferences`, keys `"<sectionId>.<fieldKey>"`, with `"<sectionId>.on"` for sections that can be switched off. Ranges are floats and choices are strings. `Section` and `Field` describe every setting, so a host can generate its settings screen from them. Call `reload()` after a change to apply it at once.
+
+## Easter eggs
+
+keyfx can also hide easter eggs in a keyboard: phrases that get a reply in the suggestion bar (type `creeper` and the bar offers "aw man"), or play an effect. While an egg is on offer, the enter key shows a small egg as a hint, a **tell**. Eggs are off in password and private fields, and the settings get an "Easter eggs" section next to the others, with a switch for the eggs and one for the enter key tell.
+
+The code lives in `com.theo.keyfx.eggs`, which has no Android code in it, so it can be tested and reused anywhere. Two Android classes connect it to keyfx: `EggFx` (a module that feeds typed events in and draws the tell) and `PrefsEggStore` (found and revealed eggs, kept in the same `SharedPreferences` as the settings). `KeyFx` owns one `EggEngine`, reached with `fx.eggs()`.
+
+### The catalog
+
+keyfx starts with an empty catalog, so nothing happens until the host chooses its eggs. The catalog is immutable: `add` and `remove` return a new one, and `setCatalog` swaps it in.
+
+```java
+// FXboard's eggs, the creeper below added to them, and one removed
+Egg creeper = Egg.builder("creeper")
+        .category(EggCategory.VIDEO_GAMES)
+        .series("Minecraft")
+        .name("Creeper")
+        .hint("Something a creeper would want to hear")
+        .trigger(EggTrigger.reply("creeper", "aw man"))
+        .build();
+fx.eggs().setCatalog(EggCatalog.defaults().add(creeper).remove("salt"));
+```
+
+`EggCatalog.defaults()` is FXboard's set and is opt in. Skip it to ship only your own eggs. A trigger's phrase must already be normalized (lowercase, no apostrophes, single spaces), and the trigger factories (`reply`, `replace`, `action`, `effect`) throw if it isn't. The builder needs a category, a name, a hint and at least one trigger. `shortTrigger()` limits an egg to the start of the text or after a sentence end, for phrases short enough to turn up in chat (like `gg`).
+
+A trigger decides what a tap does:
+
+| Trigger | A tap |
+|---|---|
+| `reply(phrase, slot)` | types the reply after what was typed |
+| `replace(phrase, slot)` | deletes the typed phrase and types the reply |
+| `action(phrase, slot, actionId)` | deletes the typed phrase and asks the host to run an action (`actionId` can be null) |
+| `effect(phrase, slot, fxId)` | plays an effect when the word is finished, and types nothing |
+
+Add `.toast("message")` to a trigger to have the host show a short message after a tap.
+
+### Three levels of adoption
+
+Pick how far your keyboard goes. Each level includes the one before.
+
+**Tier 0: nothing to do.** `EggFx` listens to the typed events keyfx already gets (typed letters, deletes, swiped words, cursor moves) and keeps a rolling buffer of the last 64 characters. When a word ends, an effect egg whose phrase matches fires. Reply and action eggs never fire from the buffer, because they need the real text and a tap. The buffer is cleared when the field changes and when effects are switched off or privacy mode starts, since no events arrive then. It can still miss pastes and autocorrect, so an effect egg may occasionally miss. The effect plumbing is in place, but no effect ids ship yet, so `EggFx.play` currently does nothing.
+
+**Tier 1: offers in the suggestion bar.** Describe the text around the cursor with an `EggText`. When you draw the bar, ask the engine for an offer and show `offer.slot`. When the user taps it, give the engine fresh text and apply the `EggEdit` it returns:
+
+```java
+EggText text = new EggText() {
+    @Override public CharSequence before() { return ic.getTextBeforeCursor(64, 0); }
+    @Override public int codePointAfter() {
+        CharSequence after = ic.getTextAfterCursor(2, 0);
+        return after == null || after.length() == 0 ? -1 : Character.codePointAt(after, 0);
+    }
+    @Override public boolean hasSelection() {
+        CharSequence selected = ic.getSelectedText(0);
+        return selected != null && selected.length() > 0;
+    }
+};
+
+// When drawing the bar
+EggOffer offer = fx.eggs().text(text, EggEngine.STYLE_NORMAL);
+if (offer != null) showInBar(offer.slot);
+
+// When the egg is tapped
+EggEdit edit = fx.eggs().tapped(offer, text);
+if (edit != null) {
+    ic.deleteSurroundingText(edit.deleteBefore, 0);
+    if (edit.text != null) ic.commitText(edit.text, 1);
+    if (edit.action != null) runAction(edit.action);
+    if (edit.toast != null) showToast(edit.toast);
+}
+```
+
+Things to know:
+
+- `codePointAfter()` is only called when the text before the cursor matches an egg, so a slow read there costs nothing most of the time. The engine checks it so an egg never offers in the middle of a word.
+- `tapped()` checks the field and the text again before it returns an edit, because the bar may have been drawn before the text changed. It returns null when there is nothing to do, and the engine already includes any space before a reply in `edit.text`. `edit.replyCommitted()` tells you a reply was typed, for hosts that track their own space state.
+- Pass `EggEngine.STYLE_SWIPE_UPDATE` while a swipe is being drawn and `STYLE_SWIPE_PENDING` once it ends but its word is not in the text yet. Both give no egg. Call `fx.eggs().noOffer()` when the bar shows something that can't carry an egg.
+- `text()` reads the `EggText` without holding the engine's lock, so call it from one thread (the one that updates the bar). Two threads could finish out of order and restart the tell. `tapped()` may come from another thread.
+- The `EggEnv` callbacks keyfx gives the engine (playing an effect, starting the tell) must not block, and `now()` is a monotonic clock (`SystemClock.uptimeMillis()`), so the tell is not thrown off by clock changes.
+
+**Tier 2: the tell.** In hosts with `CAP_KEY_TRANSFORM`, `EggFx` draws the egg on the enter key through `KeyLook.label` for three seconds after a new egg appears, so you only need to draw your keys through `look()` as you already do. It follows the eggs switch rather than the effects switch, so it still shows with effects off, and it never shows in private fields. Without that capability the switch is hidden and the tell is off. Hosts that draw the hint themselves can poll `fx.eggs().tellActive()`.
+
+### The egg menu
+
+`fx.eggs().sections()` returns the menu: an `EggSection` per category in order, each with `EggEntry` items that carry the egg and whether it was found or revealed (`entry.locked()` means show the hint only). Eggs are marked found when they fire or are tapped. The store, at `fx.eggs().store()`, holds the rest:
+
+```java
+for (EggSection section : fx.eggs().sections()) {
+    for (EggEntry entry : section.entries) {
+        String line = entry.locked() ? entry.egg.hint : entry.egg.name;
+    }
+}
+fx.eggs().store().reveal("creeper");   // mark one egg as revealed
+fx.eggs().store().hideAll();           // clear revealed, keep found
+```
 
 ## Adding keyfx to a project
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Runs keyfx's plain JVM tests: the classes with no Android imports (Fx, KeyLook) plus the
-# tests, so no Android SDK is needed. With ANDROID_JAR set, also compiles every keyfx source
-# against it as a quick build check.
+# Runs keyfx's plain JVM tests: the classes with no Android imports (Fx, KeyLook and the eggs
+# package) plus the tests, so no Android SDK is needed. With ANDROID_JAR set, also
+# compiles every keyfx source against it as a quick build check.
 # Needs JDK 9 or newer (for --release).
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -11,8 +11,10 @@ OUT=build/test
 rm -rf "$OUT" && mkdir -p "$OUT/classes" "$OUT/check"
 
 javac --release 8 -Xlint:-options -d "$OUT/classes" "$MAIN/Fx.java" "$MAIN/KeyLook.java" \
+    $(find "$MAIN/eggs" -name '*.java') \
     $(find src/test/java -name '*.java')
 java -cp "$OUT/classes" com.theo.keyfx.KeyfxTests
+java -cp "$OUT/classes" com.theo.keyfx.eggs.EggTests
 
 if [ -n "${ANDROID_JAR:-}" ]; then
     javac --release 8 -Xlint:-options -nowarn -cp "$ANDROID_JAR" -d "$OUT/check" \
