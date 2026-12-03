@@ -46,6 +46,7 @@ import org.futo.inputmethod.latin.uix.actions.clipboard.clipboardDir
 import org.futo.inputmethod.latin.uix.actions.clipboard.clipboardFile
 import org.futo.inputmethod.latin.uix.settings.ScreenTitle
 import org.futo.inputmethod.latin.uix.settings.ScrollableList
+import org.futo.inputmethod.latin.uix.settings.pages.KeyFxPrefs
 import org.futo.inputmethod.latin.uix.theme.ZipThemes
 import org.futo.inputmethod.latin.xlm.ModelPaths
 import org.json.JSONArray
@@ -184,6 +185,7 @@ object SettingsExporter {
     private const val sharedPreferencesFileName = "sharedPreferences.json"
     private const val clipboardFileName = ClipboardFileName
     private const val personalDictFileName = "userdictionary.json"
+    private const val keyFxPreferencesFileName = "keyfxPreferences.json"
 
     suspend fun exportSettings(
         context: Context,
@@ -216,6 +218,13 @@ object SettingsExporter {
         getDefaultSharedPreferences(context).let { sharedPrefs ->
             zipOut.putNextEntry(ZipEntry(sharedPreferencesFileName))
             writeSharedPrefs(sharedPrefs, zipOut)
+            zipOut.closeEntry()
+        }
+
+        // FXboard addition: collect the keyfx effects settings, kept in their own SharedPreferences file
+        KeyFxPrefs.open(context).let { keyFxPrefs ->
+            zipOut.putNextEntry(ZipEntry(keyFxPreferencesFileName))
+            writeSharedPrefs(keyFxPrefs, zipOut)
             zipOut.closeEntry()
         }
 
@@ -360,6 +369,14 @@ object SettingsExporter {
 
                 entry.name == sharedPreferencesFileName -> {
                     val editor = getDefaultSharedPreferences(context).edit()
+                    readSharedPrefs(editor, zipIn)
+                    @SuppressLint("ApplySharedPref")
+                    editor.commit()
+                }
+
+                // FXboard addition: keyfx effects settings
+                entry.name == keyFxPreferencesFileName -> {
+                    val editor = KeyFxPrefs.open(context).edit()
                     readSharedPrefs(editor, zipIn)
                     @SuppressLint("ApplySharedPref")
                     editor.commit()
