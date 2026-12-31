@@ -201,20 +201,6 @@ You need JDK 21, the Android SDK and NDK `28.2.13676358`. The APK lands in `buil
 
 The GitHub Actions workflow in `.github/workflows/build-fxboard.yml` builds every pull request (the APK is attached to the run) and publishes a release for every push to `fxboard`.
 
-### Recording the README media
-
-The GIFs above are recorded with Readmotion from `tools/readmotion/`, playing keyfx's lab in its showcase mode from the `keyfx/` subtree. The effect gallery is shared with keyfx and FX for FUTO Keyboard (`keyfx/tools/readmotion/showcase.py`); `scenes.py` adds FXboard's hero. To record them again:
-
-```
-python tools/readmotion/scenes.py
-readmotion-cli capture tools/readmotion/readmotion.json
-readmotion-cli build tools/readmotion/readmotion.json
-```
-
-`scenes.py` writes the recordings into the config, so edit it rather than the steps in the JSON. `build` also writes full-size MP4s of every clip to `tools/readmotion/.work/full/`.
-
-The hero is meant to end on a phone recording of FXboard's own Keyboard effects settings, which the lab can't show. That recording is still to do: [`tools/readmotion/phone/TODO.md`](tools/readmotion/phone/TODO.md) says what to record and how to add it.
-
 ### Where FXboard's code lives
 
 | Path | What's in it |

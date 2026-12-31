@@ -118,19 +118,9 @@ The effects were designed in the lab, a mock keyboard in a single HTML file with
 
 The lab's section ids and setting keys match keyfx's schema exactly. Press **Export settings** in the lab, then paste the result into a host's **Import** box (FX for FUTO Keyboard and FXboard both have one) to copy your design to your phone. Anything the host doesn't support is skipped.
 
-### Showcase mode and the README media
+### Showcase mode
 
 `lab/index.html?showcase` shows the keyboard alone, with a caption, for recording. It runs on keyfx's defaults and ignores saved settings, and recordings drive it through `window.showcase` (`only`, `set`, `defaults`, `caption`, `text`, `expect`).
-
-The GIFs above are recorded from it with Readmotion, from `tools/readmotion/`. `showcase.py` there holds the effect gallery that FXboard and FX for FUTO Keyboard show too. To record them again:
-
-```
-python tools/readmotion/scenes.py
-readmotion-cli capture tools/readmotion/readmotion.json
-readmotion-cli build tools/readmotion/readmotion.json
-```
-
-`scenes.py` writes the recordings into the config, so edit it rather than the steps in the JSON. `build` also writes full-size MP4s of every clip to `tools/readmotion/.work/full/`.
 
 ## How it works
 
